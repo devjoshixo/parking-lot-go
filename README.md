@@ -21,8 +21,21 @@ Run all tests with the Go race detector:
 go test -race -v ./...
 ```
 
-Observed results (`go test -race -v ./...` and `go test -v -run TestTrafficSimulation -bench=BenchmarkParkUnpark -benchmem`):
+Observed results (`go test -race -timeout 10s -v ./...` and `go test -bench=BenchmarkParkUnpark -benchmem`):
 
-- **12/12 tests PASS** with `-race` (covering exact allocation, duplicate-plate rejection and re-entry, double-unpark guard, pricing slabs, concurrent `Park`/`Unpark` stress, rollback on full lot, and `count/3` overflow quota).
-- **Rush-hour traffic simulation (`TestTrafficSimulation`, `1.05s`, 48 concurrent workers, 33 spots across 3 floors):** `780` vehicles parked and unparked (`266` bikes with `126` overflows / `838` rejected; `360` cars with `56` overflows / `433` rejected; `154` trucks / `169` rejected), `₹16,150` revenue, `0` leaked spots.
-- **Parallel benchmark (`BenchmarkParkUnpark-8`, 8 floors x 60 spots):** `599,787` ops at `2,035 ns/op`, `230 B/op`, `5 allocs/op`.
+- **12/12 tests PASS** with `-race` (`2.099s`): exact allocation, duplicate-plate rejection and re-entry, double-unpark guard, pricing slabs, concurrent `Park`/`Unpark` stress, rollback on full lot, `count/3` overflow quota, and rush-hour simulation.
+- **Parallel benchmark (`BenchmarkParkUnpark-8`, 8 floors x 60 spots):** `599,787` ops | `2,035 ns/op` | `230 B/op` | `5 allocs/op`.
+
+### Rush-Hour Traffic Simulation (`TestTrafficSimulation`)
+
+48 concurrent workers, `1.05s`, 33 spots across 3 floors (`2` TwoWheeler, `6` Car, `3` Truck per floor), `-race`:
+
+| Time | Bikes (Overflow / Rejected) | Cars (Overflow / Rejected) | Trucks (Rejected) | Revenue |
+| --- | --- | --- | --- | --- |
+| `250ms` | `77` (`34` / `230`) | `104` (`16` / `101`) | `42` (`39`) | `₹3,580` |
+| `500ms` | `131` (`53` / `425`) | `201` (`29` / `217`) | `78` (`79`) | `₹7,725` |
+| `750ms` | `195` (`81` / `639`) | `293` (`46` / `307`) | `113` (`132`) | `₹11,770` |
+| `1000ms` | `265` (`114` / `844`) | `383` (`57` / `413`) | `155` (`178`) | `₹16,010` |
+| `FINAL` | `265` (`114` / `844`) | `383` (`57` / `413`) | `155` (`178`) | `₹16,755` |
+
+Totals: `803` vehicles parked and unparked, `0` leaked spots (`[CAR:6 TRUCK:3 TWO_WHEELER:2]` on all 3 floors).
